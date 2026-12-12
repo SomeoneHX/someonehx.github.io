@@ -171,7 +171,7 @@ export async function pageEnter(el: HTMLElement): Promise<void> {
   try {
     const isArticle = el.classList.contains('article')
 
-    /* 先静置几帧，等异步正文（DynamicContent 渲染 markdown）落地 */
+    /* 先静置几帧，等字体与图片把首屏高度撑开再量位置 */
     await waitFrames(isArticle ? 5 : 2)
 
     const rows = collectRows(el)

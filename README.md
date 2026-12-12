@@ -11,7 +11,7 @@
 | 构建工具 | Vite 6 |
 | 静态生成 | vite-ssg 28 |
 | 路由 | vue-router 4 |
-| 内容处理 | gray-matter (frontmatter) + 前端 Markdown 渲染 |
+| 内容处理 | gray-matter (frontmatter) + 构建时 Markdown 渲染 |
 | 图标 | @iconify/vue (Material Design Icons) |
 | 样式 | 纯手写 CSS — BEM 命名 + CSS 自定义属性 |
 | 部署 | GitHub Actions → GitHub Pages |
@@ -64,7 +64,9 @@ slug: custom-slug
 
 ### Markdown 渲染
 
-构建脚本只解析 frontmatter、生成搜索文本与标签索引，并将文章正文的原始 Markdown 写入 `src/generated/content.json`。文章页与 Markdown 编辑器均在浏览器端使用同一套渲染器处理 Markdown，因此目录、数学公式、GFM、代码高亮和扩展指令都会在前端生成。
+构建脚本解析 frontmatter、渲染正文并生成搜索文本与标签索引，把渲染好的 HTML 和标题列表写入 `src/generated/content.json`。文章页直接用这份 HTML 渲染正文，目录也来自同一次渲染，因此静态 HTML 里就有完整正文，不需要浏览器再解析 Markdown，客户端也不打包 unified/remark/rehype。
+
+渲染管线在 `scripts/markdown.mjs`：GFM、数学公式（KaTeX）、代码高亮（Prism）、标题锚点、脚注、折叠框与 Bilibili 嵌入都在构建时完成。
 
 ### 折叠框容器
 
@@ -170,7 +172,8 @@ someonehx.github.io/
 ├── tsconfig.json               # TypeScript 配置（strict）
 ├── package.json                # 依赖与脚本
 ├── scripts/
-│   ├── build-content.mjs       # 构建文章元数据、搜索文本和 Markdown 原文
+│   ├── build-content.mjs       # 渲染正文、构建文章元数据与搜索文本
+│   ├── markdown.mjs            # unified/remark/rehype 渲染管线
 │   └── generate-site-files.mjs # 生成 sitemap.xml / feed.xml（复用 src/site.ts）
 ├── content/
 │   └── articles/               # 所有文章（.md 文件）
@@ -179,7 +182,7 @@ someonehx.github.io/
 │   ├── App.vue                 # 根组件（路由过渡协调 + CursorFX / 慢动作注册）
 │   ├── site.ts                 # 站点级常量（URL/名称/RSS）
 │   ├── types.ts                # 共享类型：Article / ContentData / Heading
-│   ├── env.d.ts                # content.json 类型声明 + *.mjs 插件兜底
+│   ├── env.d.ts                # content.json 类型声明
 │   ├── global-components.d.ts  # 全局组件类型（VIcon / ClientOnly）
 │   ├── router/
 │   │   └── index.ts            # 路由定义
@@ -206,7 +209,7 @@ someonehx.github.io/
 │   │   ├── DrawerSection.vue   # 滚动触发的抽屉布局
 │   │   ├── ProfileSection.vue  # 个人资料与外链
 │   │   ├── ArticleCard.vue     # 文章卡片（FLIP 动画起点）
-│   │   ├── DynamicContent.vue  # 前端渲染 Markdown
+│   │   ├── DynamicContent.vue  # 正文 HTML 容器（图片灯箱 / 折叠框 / 锚点交互）
 │   │   ├── ArticleToc.vue      # 文章目录
 │   │   ├── GiscusView.vue      # 评论区容器（Giscus；绑定 luoguArticle 时含「洛谷评论」标签页）
 │   │   ├── LuoguCommentsView.vue # 洛谷评论只读嵌入（lgs-reply-viewer iframe，postMessage 自适应高度）
@@ -223,7 +226,6 @@ someonehx.github.io/
 │       ├── cardStore.ts        # 文章 FLIP 动画状态（卡片 rect 暂存）
 │       ├── flipGhost.ts        # FLIP 垫底快照（旧列表克隆垫底 + 缩小模糊退场）
 │       ├── slowMotion.ts       # 慢动作（欣赏）模式：按住 Shift 全站动画降速
-│       ├── markdown.ts         # unified/remark/rehype 渲染管线（前端）
 │       └── boxFx.ts            # 折叠框开合动画（抽屉滑出 + 模糊聚焦/失焦）
 ├── public/                     # 静态资源（favicon 等）
 └── .github/
@@ -237,20 +239,20 @@ content/articles/*.md
         │
         ▼ (scripts/build-content.mjs)
         │ gray-matter 解析 frontmatter
-        │ 将 Markdown 原文写入 content.json
-        │ 过滤未发布的文章，按日期降序排序
+        │ 渲染正文 HTML 与标题列表
+        │ 生成搜索文本，过滤未发布的文章，按日期降序排序
         │ 建立标签索引
         ▼
 src/generated/content.json
         │
         ▼ (vite-ssg build)
         │ Vue 组件编译，content.json 作为数据源
-        │ 预渲染所有路由为静态 HTML
+        │ 预渲染所有路由为静态 HTML（文章页含完整正文）
         ▼
 dist/     ← 部署到 GitHub Pages
 ```
 
-浏览器访问文章页后，会读取内容数据中的 Markdown，并在前端渲染文章 HTML 与目录。
+浏览器拿到静态 HTML 就能读到正文和目录；JS 接管后只负责图片灯箱、折叠框开合、代码复制、标题锚点等交互。
 
 ## 部署
 

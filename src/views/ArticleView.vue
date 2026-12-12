@@ -65,11 +65,7 @@
       <div class="article__body-wrapper">
         <div class="article__body-layout">
           <div class="article__body-main">
-            <DynamicContent
-              :markdown="article.markdown"
-              class="article__body"
-              @rendered="headings = $event"
-            />
+            <DynamicContent :html="article.html" class="article__body" />
           </div>
           <aside v-if="headings.length" class="article__toc-col">
             <ArticleToc :headings="headings" />
@@ -154,13 +150,12 @@ import ArticleToc from '@/components/ArticleToc.vue'
 import { takeCardRect } from '@/utils/cardStore'
 import { removeFlipGhost, startGhostRetreat } from '@/utils/flipGhost'
 import data from '@/generated/content.json'
-import type { Article, Heading } from '@/types'
+import type { Article } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
 const rootRef = ref<HTMLElement | null>(null)
 const flipStyle = ref<CSSProperties | null>(null)
-const headings = ref<Heading[]>([])
 const rect = takeCardRect()
 
 if (rect) {
@@ -326,6 +321,8 @@ const slug = route.params.slug as string
 const article = computed<Article | null>(() =>
   data.articles.find(a => a.slug === slug) || null
 )
+
+const headings = computed(() => article.value?.headings ?? [])
 
 /* 时间倒序列表中相邻一篇 = 上一篇（更新），下一篇（更旧） */
 const prevArticle = computed<Article | null>(() => {

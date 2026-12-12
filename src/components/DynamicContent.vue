@@ -1,43 +1,22 @@
 <template>
-  <div ref="root" class="dynamic-content" v-html="renderedHtml"></div>
+  <div ref="root" class="dynamic-content" v-html="html"></div>
   <ImageViewer :src="viewerSrc" :alt="viewerAlt" @close="viewerSrc = ''" />
 </template>
 
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import ImageViewer from './ImageViewer.vue'
-import { renderMarkdownWithHeadings } from '@/utils/markdown'
 import { toggleBoxFx } from '@/utils/boxFx'
-import type { Heading } from '@/types'
 
 const props = defineProps<{
-  markdown: string
-}>()
-
-const emit = defineEmits<{
-  rendered: [headings: Heading[]]
+  html: string
 }>()
 
 const root = ref<HTMLElement | null>(null)
 const viewerSrc = ref('')
 const viewerAlt = ref('')
-const renderedHtml = ref('')
 
-let renderVersion = 0
-
-watch(
-  () => props.markdown,
-  async (markdown) => {
-    const version = ++renderVersion
-    const result = await renderMarkdownWithHeadings(markdown)
-    if (version !== renderVersion) return
-    renderedHtml.value = result.html
-    emit('rendered', result.headings)
-    await nextTick()
-    injectHeadingAnchors()
-  },
-  { immediate: true }
-)
+watch(() => props.html, () => nextTick(injectHeadingAnchors))
 
 /* 标题锚点：渲染出的 h2/h3/h4 带唯一 id（rehype-heading 生成，TOC 同源）。
    为每个标题追加一个可点击的「#」链接，hover 显示、点击复制带锚点的

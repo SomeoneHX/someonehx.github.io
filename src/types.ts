@@ -19,7 +19,10 @@ export interface Article {
   links: ArticleLink[]
   /** 元数据里绑定的洛谷文章 ID；未绑定时为 null */
   luoguArticle: string | null
-  markdown: string
+  /** 构建时渲染好的正文 HTML */
+  html: string
+  /** 正文章节标题（目录 / 页内锚点共用，与 html 内的 id 同源） */
+  headings: Heading[]
   text: string
   wordCount: number
   readingMinutes: number

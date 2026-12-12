@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'fs'
 import { resolve, dirname, join, basename } from 'path'
 import matter from 'gray-matter'
+import { renderMarkdown } from './markdown.mjs'
 
 const articlesDir = resolve('content/articles')
 const outFile = resolve('src/generated/content.json')
@@ -44,6 +45,7 @@ async function build() {
       : data.link
         ? [{ label: data.linkLabel || '打开链接', url: data.link }]
         : []
+    const { html, headings } = await renderMarkdown(content)
     const article = {
       slug,
       title: data.title || slug,
@@ -54,7 +56,8 @@ async function build() {
       description: data.description || '',
       links,
       luoguArticle: normalizeLuoguArticleId(data.luoguArticle),
-      markdown: content,
+      html,
+      headings,
       text: toPlainText(content),
       wordCount: 0,
       readingMinutes: 0,

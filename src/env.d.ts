@@ -6,9 +6,3 @@ declare module '@/generated/content.json' {
   const data: ContentData
   export default data
 }
-
-/** scripts/ 下的 remark/rehype 插件为 .mjs，无类型；放宽为 any 交给 unified 消化 */
-declare module '*.mjs' {
-  const plugin: any
-  export default plugin
-}
