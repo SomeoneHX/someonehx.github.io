@@ -58,7 +58,7 @@ function pace(rowCount: number): { pop: number; gap: number } {
 /* 落位候选分层：
    - 文本/内容块：标题、段落、列表项、引用、表格（正文语义块）
    - 交互元素：a、button —— 独立浮出的链接/胶囊/按钮参与动画（标签胶囊、
-     技能标签、联系链接、加载更多、返回按钮、看更多等）；而严格嵌套在
+     技能标签、联系链接、返回按钮、看更多等）；而严格嵌套在
      候选父块里的（正文段落内的链接、li 内的条目链接、卡片内标签）由
      外层块统一动画，靠下方 collectBlocks 的后代抑制跳过，不会重复弹跳
    - 实体容器：.card / .code-block / .article__back 等有盒子感的整块；
@@ -245,46 +245,4 @@ function groupRows(sorted: BlockItem[]): Row[] {
     }
   }
   return rows
-}
-
-/**
- * 为「加载更多」这类原地新增的节点播放与 pageEnter 同款的逐行落位入场。
- * 调用方须等新增节点渲染进 DOM 后再传（组件内先 await nextTick）；节点按各自
- * 当前 top 聚类成行、行内同弹、行间错峰——与首屏入场观感一致。
- * 与页面入场不同：这里不做首屏过滤（新批次可能出现在视口之外），照常动画。
- * 时序安全：同一同步块内完成「inline 遮隐 → 量位 → 排程 → 还原 inline」，
- * 浏览器无机会在中间绘制，可见性全程由 fill:backwards 维持，绝不闪出整卡。
- * 减弱动效时直接放行，不播动画。
- */
-export async function revealNodes(nodes: Iterable<Element> | null | undefined): Promise<void> {
-  const list = Array.from(nodes || [])
-  if (!list.length || reducedMotion()) return
-
-  const items: BlockItem[] = []
-  for (const node of list) {
-    if (!(node instanceof Element)) continue
-    const r = node.getBoundingClientRect()
-    if (!r.height) continue
-    items.push({ node, top: r.top, left: r.left })
-  }
-  if (!items.length) return
-
-  /* 先整批遮隐，防止量位/排程期间新卡片被绘制出来 */
-  for (const it of items) (it.node as HTMLElement).style.opacity = '0'
-
-  let anims: Animation[] = []
-  try {
-    items.sort((a, b) => a.top - b.top || a.left - b.left)
-    anims = scheduleRows(groupRows(items))
-  } finally {
-    /* 同帧还原 inline；此后由动画 fill 控制初态，无残留内联样式 */
-    for (const it of items) (it.node as HTMLElement).style.opacity = ''
-  }
-
-  if (!anims.length) return
-  try {
-    await Promise.all(anims.map((a) => a.finished))
-  } catch {
-    /* 动画被中断（节点被移除 / 快速导航）时静默收尾 */
-  }
 }
